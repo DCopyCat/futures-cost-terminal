@@ -183,6 +183,10 @@ def run_smoke(work: Path) -> None:
 def main() -> int:
     if os.name != "nt":
         raise SystemExit("This smoke test requires Windows and Python 3.13.")
+    # GitHub's PowerShell captures stdout using the runner's legacy code page.
+    # Print the actual Chinese project path without failing the test reporter.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     assert sys.version_info[:2] == (3, 13), sys.version
     with tempfile.TemporaryDirectory(prefix="fct-smoke-") as directory:
         run_smoke(Path(directory))
