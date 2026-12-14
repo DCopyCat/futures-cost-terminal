@@ -6,6 +6,7 @@ import html
 import io
 import json
 import traceback
+import unicodedata
 from datetime import datetime
 
 import pandas as pd
@@ -38,6 +39,22 @@ def _ensure_local_overrides():
 
 def _money(value):
     return '待获取' if value is None else '¥ ' + money(value)
+
+
+def _matches_contract_search(record, query):
+    """Match names/codes without requiring the user to copy exact casing/spacing."""
+    parts = unicodedata.normalize('NFKC', query or '').casefold().split()
+    if not parts:
+        return True
+    haystack = ' '.join(str(record.get(key, '') or '')
+                        for key in ('variety_name', 'variety', 'contract'))
+    haystack = unicodedata.normalize('NFKC', haystack).casefold()
+    return ''.join(parts) in ''.join(haystack.split()) or all(part in haystack for part in parts)
+
+
+def _sync_contract_search(source, target):
+    # Both controls filter the same contracts, so the quote and table stay aligned.
+    st.session_state[target] = st.session_state.get(source, '')
 
 
 def _csv_download(rows, label, filename, key):
@@ -393,9 +410,7 @@ summary[2].metric('品种覆盖', f"{len({(r.get('exchange'), r.get('variety')) 
 summary[3].metric('行情基准日' if report else '参考价日期', price_date)
 st.markdown('<div class="desk-divider"></div>', unsafe_allow_html=True)
 
-filter_search, filter_market, filter_scope = st.columns([2, 1.25, 1.15])
-with filter_search:
-    keyword = st.text_input('搜索品种或合约', placeholder='螺纹钢 / rb / SO2705', key='quote_search')
+filter_market, filter_scope = st.columns([1.25, 1.15])
 with filter_market:
     market = st.selectbox('交易所', ['全部'] + list(MARKETS),
                           format_func=lambda x: MARKETS.get(x, x), key='quote_market')
@@ -403,23 +418,36 @@ with filter_scope:
     scope_options = ['具体主力', '全部合约'] if report else ['已保存合约参考']
     scope = st.selectbox('查看范围', scope_options, key='quote_scope')
 base_rows = main_rows if scope == '具体主力' else all_rows
-rows = [r for r in base_rows if (market == '全部' or r.get('exchange') == market)
-        and (not keyword or keyword.lower() in ' '.join(str(r.get(k, '')) for k in ('variety_name', 'variety', 'contract')).lower())]
 
 if report and scope == '具体主力' and report.get('unresolved_main'):
     st.caption(f"{len(report['unresolved_main'])}个品种缺少有效持仓量，暂不能确认主力，可切换全部合约查看。")
 
 st.markdown('### 快速报价')
+if 'cost_search' not in st.session_state:
+    st.session_state['cost_search'] = st.session_state.get('quote_search', '')
+keyword = st.text_input('快速定位品种或合约', placeholder='输入：螺纹钢、rb 或 SO2705',
+                        key='quote_search', on_change=_sync_contract_search,
+                        args=('quote_search', 'cost_search'))
+rows = [r for r in base_rows if (market == '全部' or r.get('exchange') == market)
+        and _matches_contract_search(r, keyword)]
 choices = sorted((r for r in rows if r.get('contract')),
                  key=lambda r: (r.get('quote_broker_open') is None, str(r.get('exchange', '')), str(r.get('contract', ''))))
+st.caption(f'找到 {len(choices)} 个具体合约 · 输入后按 Enter，成本表同步定位。')
 if choices:
     with st.container(border=True):
         choose, edit = st.columns([2, 1])
         with choose:
-            selected_index = st.selectbox('选择具体合约', list(range(len(choices))),
-                format_func=lambda i: f"{choices[i].get('variety_name', '')}  ·  {str(choices[i].get('contract', '')).upper()}  ·  {MARKETS.get(choices[i].get('exchange'), choices[i].get('exchange', ''))}",
+            choices_by_id = {str(r.get('exchange', '')).upper() + ':' + str(r.get('contract', '')).lower(): r
+                             for r in choices}
+            selected_id = st.session_state.get('_selected_quote_contract')
+            if st.session_state.get('quote_contract') not in choices_by_id:
+                st.session_state['quote_contract'] = (selected_id if selected_id in choices_by_id
+                                                     else next(iter(choices_by_id)))
+            selected_id = st.selectbox('选择具体合约', list(choices_by_id),
+                format_func=lambda key: f"{choices_by_id[key].get('variety_name', '')}  ·  {str(choices_by_id[key].get('contract', '')).upper()}  ·  {MARKETS.get(choices_by_id[key].get('exchange'), choices_by_id[key].get('exchange', ''))}",
                 key='quote_contract')
-            selected = choices[selected_index]
+            st.session_state['_selected_quote_contract'] = selected_id
+            selected = choices_by_id[selected_id]
         with edit:
             manual = st.checkbox('按输入价格试算', value=False, key='manual_quote_price')
             manual_price = None
@@ -460,6 +488,9 @@ else:
     st.info('当前筛选下没有可报价的具体合约。清除筛选或更新行情后再试。')
 
 st.markdown('### 一手成本一览')
+st.text_input('搜索成本表', placeholder='输入：螺纹钢、rb 或 SO2705',
+              key='cost_search', on_change=_sync_contract_search,
+              args=('cost_search', 'quote_search'))
 st.caption('先锋开仓费用放在第一列金额；所有金额均为元／手。保证金仅展示对应交易日的公司录入值。')
 if rows:
     display = summary_rows(rows)

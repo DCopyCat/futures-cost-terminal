@@ -21,3 +21,14 @@ jobs:
         run: python -m compileall -q app.py core.py company_fee_view.py margin_display.py historical_margin.py exchange_fee_provider.py so_listing.py quote_engine.py quote_export.py
       - name: Run offline tests (no market-data access)
         run: python -m pytest -q
+  windows-launcher:
+    name: Windows launcher / Python 3.13
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Start from a long Chinese ZIP path and verify lxml plus HTTP health
+        run: python tests/windows_launcher_smoke.py
