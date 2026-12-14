@@ -510,8 +510,8 @@ if report:
     from core import _html_report, _csv_bytes
     suffix = '_演示' if is_demo else ''
     export_html, export_all, export_zip = st.columns(3)
-    export_html.download_button('下载完整报价网页', _html_report(report),
-        file_name='先锋一手成本_' + price_date + suffix + '.html', mime='text/html',
+    export_html.download_button('下载主力报价网页', _html_report(report),
+        file_name='先锋主力一手成本_' + price_date + suffix + '.html', mime='text/html',
         use_container_width=True, key='html_export')
     export_all.download_button('下载核验明细 CSV', _csv_bytes(report['records']),
         file_name='期货核验明细_' + price_date + suffix + '.csv', mime='text/csv',

@@ -50,14 +50,15 @@ def test_v02():
     assert next(r for r in report['records'] if r['contract']=='rb2705')['is_main']=='否'
     _,files=package_report(report)
     html=next(v for k,v in files.items() if k.endswith('.html')).decode()
-    assert '具体主力' in html
-    assert 'id="all-section" hidden' in html
-    assert 'rb2705' in html # 全合约可切换查
+    assert '主力合约' in html
+    assert 'id="all-section"' not in html
+    assert 'rb2705' not in html # 下载网页仅包含已确认主力，非主力也不藏在审计表中。
+    assert 'rb2701' in html
     assert '2026-11-02' in html
     missing=generate(MissingOIMock(),now=now)
     assert len(missing['main_records'])==5
     assert {'exchange':'DCE','variety':'m'} in missing['unresolved_main']
     assert '持仓量缺失/为零' in next(r for r in missing['records'] if r['exchange']=='DCE')['issue']
-    print('v0.2 tests OK: PDF 88条、历史费率、主力严格筛选、导出HTML默认主力、未知持仓拒选')
+    print('v0.2 tests OK: PDF 88条、历史费率、主力严格筛选、导出HTML仅主力、未知持仓拒选')
 
 if __name__=='__main__': test_v02()

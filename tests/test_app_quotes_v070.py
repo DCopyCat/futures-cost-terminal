@@ -123,7 +123,7 @@ def test_demo_exports_empty_filter_and_return_to_real_mode(desk):
     assert any('演示模式' in warning.value for warning in app.warning)
     assert app.code[0].value.startswith('【演示数据，不用于报价】')
     export_labels = {button.proto.label for button in app.get('download_button')}
-    assert {'下载当前报价表 CSV', '下载完整报价网页', '下载核验明细 CSV', '下载全部报告 ZIP'} <= export_labels
+    assert {'下载当前报价表 CSV', '下载主力报价网页', '下载核验明细 CSV', '下载全部报告 ZIP'} <= export_labels
     assert not list((temporary / 'reports').glob('**/*')), 'Demo must not become a saved real report'
     app.selectbox(key='quote_scope').select('全部合约').run()
     assert_clean(app)

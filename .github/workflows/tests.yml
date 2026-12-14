@@ -21,6 +21,16 @@ jobs:
         run: python -m compileall -q app.py core.py company_fee_view.py margin_display.py historical_margin.py exchange_fee_provider.py so_listing.py quote_engine.py quote_export.py
       - name: Run offline tests (no market-data access)
         run: python -m pytest -q
+      - uses: actions/setup-node@v4
+        if: matrix.python-version == '3.12'
+        with:
+          node-version: '24'
+      - name: Verify exported HTML search in a DOM runtime
+        if: matrix.python-version == '3.12'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fct-html-dom" --no-audit --no-fund --ignore-scripts jsdom@31.3.0
+          python tests/test_quote_export_v072.py "$RUNNER_TEMP/fct-html-fixtures.json"
+          NODE_PATH="$RUNNER_TEMP/fct-html-dom/node_modules" node tests/html_export_smoke.cjs "$RUNNER_TEMP/fct-html-fixtures.json"
   windows-launcher:
     name: Windows launcher / Python 3.13
     runs-on: windows-latest
