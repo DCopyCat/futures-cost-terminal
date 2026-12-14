@@ -1,4 +1,4 @@
-"""Visible 2026-11-02 brokerage defaults: PDF tariff must be near the front of HTML."""
+"""Keep archived brokerage evidence while quotes lead the v0.7 UI."""
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -49,10 +49,10 @@ def test_new_fee_column_visible_in_html_and_csv():
     assert d['a2701']['company_default_fee_version']=='2026-11-02'
     assert d['a2701']['company_fee_close_today'] is None
     html=core._html_report(r).decode('utf-8')
-    assert '★先锋默认手续费/手（PDF）' in html
-    assert html.index('★先锋默认手续费/手（PDF）')<html.index('展示交易所保证金率（含历史）')
+    assert '先锋开仓估算（元/手）' in html
+    assert html.index('先锋开仓估算（元/手）') < html.index('先锋PDF更新日期')
     assert '¥10.00/手（PDF 2026-11-02）' in html
-    assert '软件版本：' in html
+    assert (core.BASE/'VERSION').read_text().strip() in html
     csv=core._csv_bytes(r['main_records']).decode('utf-8-sig')
     assert '★先锋开户默认手续费/手（PDF）' in csv
     assert '先锋PDF更新日期' in csv

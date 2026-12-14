@@ -32,4 +32,9 @@ data/exchange_margin_*.csv
 Thumbs.db
 .vscode/
 .idea/
-\n# Third-party dated exchange fee cache\ndata/exchange_fee_reference.csv\n
+
+# Local dated exchange fee cache
+data/exchange_fee_reference.csv
+
+# Day-specific company records and local proof files
+data/company_margin_*.csv

@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "capture_date": "2026-12-14",
+  "captured_at_utc": "2026-12-14T02:59:12+00:00",
+  "source_name": "AKShare / 九期网（第三方交易所手续费参考）",
+  "source_url": "https://www.9qihuo.com/qihuoshouxufei",
+  "adapter_api": "futures_fee_9qihuo",
+  "akshare_version": "1.20.78",
+  "raw_rows": 857,
+  "accepted_contracts": 839,
+  "accepted_varieties": 89,
+  "market_contract_counts": {
+    "CFFEX": 24,
+    "CZCE": 233,
+    "DCE": 231,
+    "GFEX": 54,
+    "INE": 61,
+    "SHFE": 236
+  },
+  "fee_updated_min": "2026-12-11",
+  "fee_updated_max": "2026-12-11",
+  "source_price_date_min": "2026-12-14",
+  "source_price_date_max": "2026-12-14",
+  "rate_unit": "permyriad",
+  "normalization": "Known AKShare decimal-fraction fields are converted once to permyriad; explicit 万分之 / ‱ text is parsed and cross-checked. Parenthesized yuan examples are not added as fixed fees.",
+  "unsupported_contract_rows": 18,
+  "unsupported_contract_reason": "DCE monthly-average contracts with a trailing f are outside this terminal version’s supported contract and variety schema; no alias to ordinary L / PP / V is applied.",
+  "unsupported_contracts": [
+    {
+      "exchange": "DCE",
+      "contract": "l2701f",
+      "name": "聚乙烯月均价2701"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "l2702f",
+      "name": "聚乙烯月均价2702"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "l2703f",
+      "name": "聚乙烯月均价2703"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "l2704f",
+      "name": "聚乙烯月均价2704"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "l2705f",
+      "name": "聚乙烯月均价2705"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "l2706f",
+      "name": "聚乙烯月均价2706"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2701f",
+      "name": "聚丙烯月均价2701"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2702f",
+      "name": "聚丙烯月均价2702"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2703f",
+      "name": "聚丙烯月均价2703"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2704f",
+      "name": "聚丙烯月均价2704"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2705f",
+      "name": "聚丙烯月均价2705"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "pp2706f",
+      "name": "聚丙烯月均价2706"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2701f",
+      "name": "聚氯乙烯月均价2701"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2702f",
+      "name": "聚氯乙烯月均价2702"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2703f",
+      "name": "聚氯乙烯月均价2703"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2704f",
+      "name": "聚氯乙烯月均价2704"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2705f",
+      "name": "聚氯乙烯月均价2705"
+    },
+    {
+      "exchange": "DCE",
+      "contract": "v2706f",
+      "name": "聚氯乙烯月均价2706"
+    }
+  ],
+  "sha256": "b0b4f59d26cebfe539214f852079905fa46ac4e7e65cbadb5052373aa2586d70",
+  "notice": "Dated public third-party reference, not an exchange-certified settlement tariff, account fee, live price feed, or broker confirmation. The capture date is not the fee effective date. Prices are source quotes dated 2026-12-14.",
+  "normalized_at_utc": "2026-12-14T03:00:20+00:00"
+}

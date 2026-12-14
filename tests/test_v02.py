@@ -50,8 +50,8 @@ def test_v02():
     assert next(r for r in report['records'] if r['contract']=='rb2705')['is_main']=='否'
     _,files=package_report(report)
     html=next(v for k,v in files.items() if k.endswith('.html')).decode()
-    assert '具体主力合约（默认）' in html
-    assert 'id="all" class="full" style="display:none"' in html
+    assert '具体主力' in html
+    assert 'id="all-section" hidden' in html
     assert 'rb2705' in html # 全合约可切换查
     assert '2026-11-02' in html
     missing=generate(MissingOIMock(),now=now)

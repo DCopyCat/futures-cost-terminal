@@ -108,6 +108,10 @@ COLUMNS = [
     ("data_source", "数据来源")]
 
 
+from quote_engine import SUMMARY_COLUMNS, QUOTE_AUDIT_COLUMNS
+COLUMNS = SUMMARY_COLUMNS + QUOTE_AUDIT_COLUMNS + [c for c in COLUMNS if c[0] not in {x[0] for x in SUMMARY_COLUMNS + QUOTE_AUDIT_COLUMNS}]
+
+
 def _as_float(x: Any) -> Optional[float]:
     if x is None or isinstance(x, bool):
         return None
@@ -428,7 +432,7 @@ def generate(api: Any, now: Optional[datetime] = None, fund_per_100m: float = 9.
     company_rows, company_version = _company_fees_for_day(snap)
     company = {(x['exchange'], x['variety'].lower()): x for x in company_rows}
     from exchange_fee_provider import load_snapshot, SNAPSHOT_NAME
-    exchange_fee_references = load_snapshot(DATA / SNAPSHOT_NAME)
+    exchange_fee_references = load_snapshot(DATA / SNAPSHOT_NAME, as_of_date=snap)
     company_ov = _load_csv(DATA / 'company_overrides.csv')
     try:
         from parameter_import import load_company_margin
@@ -612,7 +616,9 @@ def generate(api: Any, now: Optional[datetime] = None, fund_per_100m: float = 9.
             'variety_name': spec.get('variety_name') or co.get('variety_name') or var,
             'contract': sym, 'is_main': '是' if (market, var) in main and main[(market, var)]['contract'] == sym else ('待核' if (market, var) not in main else '否'),
             'settlement_date': snap[:4]+'-'+snap[4:6]+'-'+snap[6:],
-            'settlement': price, 'multiplier': m, 'notional': notional, 'open_interest': x['open_interest'],
+            'settlement': price, 'multiplier': m, 'tick_size': _as_float(spec.get('tick_size')),
+            'notional': notional, 'open_interest': x['open_interest'],
+            'quote_exchange_override': dict(ex_override),
             'exchange_margin_long_pct': ex_long, 'exchange_margin_short_pct': ex_short,
             'exchange_margin_reference_long_pct': reference_long,
             'exchange_margin_reference_short_pct': reference_short,
@@ -674,7 +680,10 @@ def generate(api: Any, now: Optional[datetime] = None, fund_per_100m: float = 9.
         record.update(compare_exchange_vs_broker(
             exchange_fee_references, record['exchange'], record['contract'],
             snap, record['notional'], record['company_default_fee_amount']))
+    from quote_engine import quote_for_record, DEFAULT_MULTIPLE
+    result = [quote_for_record(record, report_date=snap) for record in result]
     return {
+        'quote_multiple': DEFAULT_MULTIPLE,
         'created_at_bjt': now.astimezone(TZ).isoformat(timespec='seconds'),
         'report_date': now.astimezone(TZ).date().isoformat(),
         'price_date': snap[:4]+'-'+snap[4:6]+'-'+snap[6:],
@@ -707,76 +716,11 @@ def _csv_bytes(records: list[dict]) -> bytes:
 
 
 def _html_report(report: dict) -> bytes:
-    # 离线HTML默认展示各品种具体主力合约；可切换全合约。
-    esc = lambda x: html.escape('—' if x is None or x == '' else str(x))
-    version_path = BASE / 'VERSION'
-    build_version = version_path.read_text(encoding='utf-8').strip() if version_path.exists() else 'unknown'
-    compact = [
-        ('exchange_name', '交易所'), ('variety_name', '品种'), ('contract', '具体主力合约'),
-        ('open_interest', '持仓量'), ('settlement', '结算价'), ('multiplier', '合约乘数'),
-        ('notional', '一手名义价值'),
-        ('exchange_fee_reference_display', '交易所开仓/手（第三方参考）'),
-        ('company_default_fee_display', '★先锋默认手续费/手（PDF）'),
-        ('broker_minus_exchange_display', '先锋-交易所参考毛差/手'),
-        ('broker_over_exchange_display', '先锋/交易所参考倍数'),
-        ('exchange_fee_reference_close_yesterday', '交易所平昨/手（参考）'),
-        ('exchange_fee_reference_close_today', '交易所平今/手（参考）'),
-        ('exchange_fee_reference_open_rule', '交易所开仓参考计费规则'),
-        ('exchange_fee_reference_status', '交易所费数据时间/口径'),
-        ('company_default_fee_rule', '先锋收费规则'),
-        ('company_default_fee_version', 'PDF更新日期'),
-        ('display_exchange_margin_long_pct', '展示交易所保证金率（含历史）'),
-        ('display_exchange_margin_one_lot', '展示交易所一手保证金（含历史）'),
-        ('display_company_margin_long_pct', '展示公司保证金率（含历史）'),
-        ('display_company_margin_one_lot', '展示公司一手保证金（含历史）'),
-        ('display_exchange_margin_status', '交易所保证金口径'),
-        ('display_company_margin_status', '公司保证金口径'),
-        ('exchange_margin_long_pct', '当日报表交易所多头率%（未核空）'),
-        ('company_margin_long_pct', '当前公司录入多头率%（未录空）'),
-        ('historical_exchange_basis', '交易所历史依据/日期'),
-        ('historical_company_basis', '先锋历史依据/日期'),
-        ('company_fee_open', '开仓费/手（含账户覆盖）'),
-        ('company_fee_close_yesterday', '平昨费/手*'),
-        ('company_fee_close_today', '平今费/手'),
-        ('company_fee_open_plus_fund', '开仓含基金/手'),
-        ('company_fee_close_yesterday_plus_fund', '平昨含基金/手'),
-        ('company_fee_close_today_plus_fund', '平今含基金/手'),
-        ('overnight_round_trip_plus_fund', '隔夜开平双边含基金/手*'),
-        ('day_round_trip_plus_fund', '日内开平双边含基金/手'),
-        ('fee_status', '手续费口径'), ('margin_source', '保证金来源'),
-        ('data_status', '核验状态'), ('issue', '待核事项'),
-    ]
-    def table(columns: list[tuple[str,str]], records: list[dict]) -> str:
-        head = ''.join(
-            f'<th class="company-fee-primary">{esc(label)}</th>' if field == 'company_default_fee_display'
-            else f'<th>{esc(label)}</th>'
-            for field, label in columns)
-        body = []
-        for row in records:
-            klass = 'warn' if row['data_status'] == '待核' else ''
-            cols = ''.join(
-                f'<td class="company-fee-primary">{esc(row.get(field))}</td>'
-                if field == 'company_default_fee_display'
-                else f'<td>{esc(row.get(field))}</td>'
-                for field,_ in columns)
-            body.append(f'<tr class="{klass}">{cols}</tr>')
-        if not body:
-            body.append(f'<tr><td colspan="{len(columns)}">没有可确认的具体主力合约，核验持仓量后再使用。</td></tr>')
-        return '<div class="wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + ''.join(body) + '</tbody></table></div>'
-    missing = ', '.join(MARKETS[m] for m in report['missing_markets']) or '无'
-    unresolved = len(report.get('unresolved_main', []))
-    main_table = table(compact, report['main_records'])
-    all_table = table(COLUMNS, report['records'])
-    markup = f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>期货成本日报 {esc(report['price_date'])}</title>
-<style>:root{{--ink:#162b43;--muted:#66778c;--line:#dae2eb}}body{{font-family:system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);margin:30px;background:#f5f8fc}}main{{background:white;padding:28px;border-radius:15px}}h1{{margin:0 0 8px;font-size:25px}}p{{color:var(--muted)}}.stats{{display:flex;gap:16px;flex-wrap:wrap;margin:20px 0}}.stat{{border:1px solid var(--line);padding:12px 20px;border-radius:12px}}.stat b{{display:block;font-size:19px}}.warning{{padding:12px;background:#fff4e6;border:1px solid #f0d1a5;border-radius:9px;margin:18px 0}}.wrap{{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px}}table{{border-collapse:collapse;font-size:12px;width:100%}}.full table{{min-width:2900px}}th,td{{text-align:left;border-bottom:1px solid #ebeff4;padding:9px 11px;white-space:nowrap}}th.company-fee-primary{{background:#dceafe;color:#113f76}}td.company-fee-primary{{background:#edf4ff;color:#113f76;font-weight:750}}thead th{{position:sticky;top:0;background:#e8f0fa;z-index:3}}tr.warn td{{color:#815d20}}tr:hover{{background:#f7faff}}footer{{margin-top:28px;color:var(--muted);font-size:12px}}button{{cursor:pointer;background:white;color:#28466b;border:1px solid #ccd9e6;border-radius:8px;padding:10px 15px;margin:0 8px 12px 0}}button.active{{background:#163a61;color:white}}@media print{{body{{margin:0;background:white}}.wrap{{max-height:none;overflow:visible}}table{{font-size:9px}}.full,button{{display:none!important}}}}</style></head><body><main>
-<h1>期货手续费与保证金每日核验报告</h1><p><strong>软件版本：{esc(build_version)}</strong>｜<strong>先锋开户默认手续费基准：{esc(report['company_baseline_version'])} PDF</strong>｜默认按品种显示持仓量最大的具体主力合约。展示保证金优先采用当日报表参数；缺失时可显示公开参考或历史旧档并注明日期，<strong>历史参考≠今日应缴保证金</strong>。本 HTML 是生成时的静态快照，更新软件后须重新生成报告。</p>
-<div class="stats"><div class="stat">生成日<b>{esc(report['report_date'])}</b></div><div class="stat">基准结算日<b>{esc(report['price_date'])}</b></div><div class="stat">行情完整性<b>{esc(report['status'])}</b></div><div class="stat">有效合约数<b>{len(report['records'])}</b></div><div class="stat">主力合约数<b>{len(report['main_records'])}</b></div><div class="stat">无法判定主力的品种<b>{unresolved}</b></div></div>
-<div class="warning">缺失交易所：{esc(missing)}。公司默认收费依据：{esc(report['company_baseline'])}。<strong>交易所费参考</strong>取 AKShare futures_comm_info / 九期网的具体合约参考数据并按本报告结算价重新算一手金额；其更新时间可能晚于或早于报告结算日，不代表官方交易所结算核定值。<strong>毛差/倍数</strong>仅为先锋开户默认费减去第三方交易所参考费的理论对比，不是期货公司的净利润、真实佣金收入或客户账户结算费。<strong>★先锋默认手续费</strong>直接取对应品种 PDF 的单边“交易手续费”，按该结算价估算每手金额；不代表客户账户最终费率，也不能单凭此列推定平今收费。<strong>*平昨</strong>仅按照公司开户默认单边费率试算，并不等于公司确认的独立平昨标准。<strong>平今</strong>没有已确认的覆盖参数时留空；日内合计同样留空。<strong>*保证金公开参考</strong>不是当日已核验交易所或公司收费，先锋历史公告加点不保证今天或某客户仍适用。<strong>历史保证金数字</strong>来自2026年3至8月的旧档案，和本日报当前结算价结合计算出的金额只是情景示例，绝非今日应缴金额。所有金额按一手、以结算价假设开平同价估算；<strong>每次成交均另计交易者保障基金（成交金额的亿分之九）</strong>，往返含双边基金。实际客户账户以成交价、差异化费率、交易结算单为准。</div>
-<button id="mainbtn" class="active" onclick="toggle('main')">具体主力合约（默认）</button><button id="allbtn" onclick="toggle('all')">全部合约（核验用）</button>
-<section id="main" class="main">{main_table}</section><section id="all" class="full" style="display:none">{all_table}</section>
-<footer>本报告不等于客户实际交易费用；一手开平手续费分别计算。隔夜开平=开仓+平昨；日内开平=开仓+平今；含基金合计额外加双边基金，全部以同一结算价假设开平。保证金=结算价×合约乘数×保证金率。夜盘归属下一交易日。生成于北京时间 {esc(report['created_at_bjt'])}。</footer></main>
-<script>function toggle(mode){{document.getElementById('main').style.display=mode==='main'?'':'none';document.getElementById('all').style.display=mode==='all'?'':'none';document.getElementById('mainbtn').className=mode==='main'?'active':'';document.getElementById('allbtn').className=mode==='all'?'active':'';}}</script></body></html>'''
-    return markup.encode('utf-8')
+    from quote_engine import prepare_quote_report
+    from quote_export import html_report
+    prepared = prepare_quote_report(report, multiple=report.get('quote_multiple', 5.0),
+                                    is_demo=report.get('is_demo', False))
+    return html_report(prepared)
 
 
 def compare_previous(report: dict) -> dict:
@@ -831,12 +775,17 @@ def package_report(report: dict) -> tuple[bytes, dict]:
     csv_main = _csv_bytes(report['main_records'])
     html_data = _html_report(report)
     metadata = {k:v for k,v in report.items() if k not in ('records','main_records')}
-    raw_data = json.dumps({'price_date':report['price_date'],'records':report['records']},ensure_ascii=False,indent=2).encode('utf-8')
+    raw_data = json.dumps({'price_date':report['price_date'],'records':report['records'],
+        'quote_multiple':report.get('quote_multiple', 5.0), 'is_demo':report.get('is_demo', False)},
+        ensure_ascii=False,indent=2).encode('utf-8')
     changes = report.get('changes',{}).get('events',[])
     changes_buf=io.StringIO(); cw=csv.writer(changes_buf); cw.writerow(['交易所','品种','合约','变化项','原值','新值','说明'])
     for e in changes: cw.writerow([e.get(k,'') for k in ('exchange','variety','contract','change','old','new','note')])
     changes_csv=('\ufeff'+changes_buf.getvalue()).encode('utf-8')
+    from quote_engine import summary_csv_bytes
     files = {f'{name}_all.csv':csv_all, f'{name}_main.csv':csv_main,
+             f'{name}_quotes.csv':summary_csv_bytes(report['records']),
+             f'{name}_main_quotes.csv':summary_csv_bytes(report['main_records']),
              f'{name}.html':html_data, f'{name}_audit.json':json.dumps(metadata,ensure_ascii=False,indent=2).encode('utf-8'),
              f'{name}_raw.json':raw_data, f'{name}_changes.csv':changes_csv}
     out = io.BytesIO()

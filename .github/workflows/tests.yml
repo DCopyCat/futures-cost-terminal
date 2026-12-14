@@ -16,8 +16,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test runner
-        run: python -m pip install pytest tomlkit
+        run: python -m pip install pytest tomlkit streamlit
       - name: Compile source code
-        run: python -m compileall -q app.py core.py company_fee_view.py margin_display.py historical_margin.py exchange_fee_provider.py so_listing.py
+        run: python -m compileall -q app.py core.py company_fee_view.py margin_display.py historical_margin.py exchange_fee_provider.py so_listing.py quote_engine.py quote_export.py
       - name: Run offline tests (no market-data access)
         run: python -m pytest -q

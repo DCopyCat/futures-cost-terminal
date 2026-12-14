@@ -8,6 +8,8 @@ from exchange_fee_provider import (normalize_reference_rows, amount_for_side, co
 
 
 def fake(ex='大连商品交易所', sym='j2701',rate=1,flat=0, ct_rate=1.4,updated='2026-11-10 22:00:00'):
+    rate = rate / 10000 if rate is not None else None
+    ct_rate = ct_rate / 10000 if ct_rate is not None else None
     return {'交易所名称':ex,'合约代码':sym,
         '手续费标准-开仓-万分之':rate,'手续费标准-开仓-元':flat,
         '手续费标准-平昨-万分之':rate,'手续费标准-平昨-元':flat,
@@ -107,7 +109,7 @@ def test_daily_core_compares_exact_j_and_ad_contracts_without_touching_broker_ac
     sample=normalize_reference_rows([
         fake(sym='j2701',rate=1,ct_rate=1.4),
         fake(ex='上海期货交易所',sym='ad2701',rate=.5,ct_rate=0)])
-    monkeypatch.setattr('exchange_fee_provider.load_snapshot',lambda p:sample)
+    monkeypatch.setattr('exchange_fee_provider.load_snapshot',lambda p, **kwargs:sample)
     report=core.generate(API(),now=datetime(2026,11,11,10,20,tzinfo=ZoneInfo('Asia/Shanghai')))
     j=next(x for x in report['main_records'] if x['contract']=='j2701')
     ad=next(x for x in report['main_records'] if x['contract']=='ad2701')
@@ -122,7 +124,7 @@ def test_daily_core_compares_exact_j_and_ad_contracts_without_touching_broker_ac
     # A third-party exchange reference must not become the customer account fee.
     assert j['company_fee_close_today'] is None
     html=core._html_report(report).decode('utf-8')
-    assert html.index('交易所开仓/手（第三方参考）')<html.index('★先锋默认手续费/手（PDF）')
+    assert html.index('先锋开仓估算（元/手）') < html.index('先锋PDF更新日期')
     assert '¥19.27/手' in html or '¥19.28/手' in html
     assert '¥115.65' in html
     raw=core._csv_bytes(report['main_records']).decode('utf-8-sig')
@@ -140,7 +142,7 @@ def test_stale_source_date_is_explicitly_labeled():
 
 def test_dated_public_seed_is_not_misrepresented_as_live():
     data=Path(__file__).resolve().parents[1]/'data'
-    rows=load_snapshot(data/'exchange_fee_reference.csv')
+    rows=load_snapshot(data/'exchange_fee_reference.csv', as_of_date='20261111')
     assert len(rows)>=32
     j=compare_exchange_vs_broker(rows,'DCE','j2701','20261111',192750,134.925)
     assert j['exchange_fee_reference_open']==19.275
@@ -151,12 +153,13 @@ def test_dated_public_seed_is_not_misrepresented_as_live():
     assert sum(r['exchange']=='CFFEX' for r in rows)>=8
 
 
-def test_streamlit_primary_columns_and_local_refresh_control_exist():
-    app=(Path(__file__).resolve().parents[1]/'app.py').read_text(encoding='utf-8')
-    assert "('exchange_fee_reference_display','交易所开仓/手（第三方参考）')" in app
-    assert "('company_default_fee_display','★先锋默认手续费/手（PDF）')" in app
-    assert app.index("('exchange_fee_reference_display','交易所开仓/手（第三方参考）')") < app.index("('company_default_fee_display','★先锋默认手续费/手（PDF）')")
-    assert '更新六市场交易所手续费参考（联网）' in app
+def test_quote_columns_use_per_lot_amounts_and_leave_sources_to_audit():
+    from quote_engine import SUMMARY_COLUMNS
+    fields = [key for key, _ in SUMMARY_COLUMNS]
+    assert fields.index('quote_broker_open') < fields.index('quote_exchange_open')
+    assert 'exchange_fee_reference_updated' not in fields
+    assert 'company_default_fee_version' not in fields
+    assert 'exchange_fee_reference_open_rule' not in fields
 
 
 def test_display_amounts_use_standard_half_up_not_binary_bankers_rounding():

@@ -38,7 +38,7 @@ def test_morning_report_and_flags():
     assert m['company_fee_open']==7.5
     assert '大商所合约保证金参数待核验' in m['issue']
     zipped,parts=package_report(report)
-    assert zipped.startswith(b'PK') and len(parts)==6
+    assert zipped.startswith(b'PK') and len(parts)==8
     assert 'futures_cost_20261106_main.csv' in parts
     return report
 

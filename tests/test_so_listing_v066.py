@@ -116,7 +116,7 @@ def test_so_online_snapshot_cannot_overwrite_official_listing_rule():
     from exchange_fee_provider import normalize_reference_rows
     fake=normalize_reference_rows([{
         '交易所名称':'郑州商品交易所','合约代码':'SO2705',
-        '手续费标准-开仓-万分之':2.3,'手续费标准-开仓-元':0,
+        '手续费标准-开仓-万分之':0.00023,'手续费标准-开仓-元':0,
         '手续费更新时间':'2026-11-12'
     }])
     out=compare_exchange_vs_broker(fake,'CZCE','so2705','20261112',200000,None)

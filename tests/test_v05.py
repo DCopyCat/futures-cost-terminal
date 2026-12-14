@@ -61,8 +61,8 @@ def test_default_fee_all_segments(tmp_path,monkeypatch):
     assert '隔夜一开一平含双边基金' in csv_text
     assert '日内一开一平含双边基金' in csv_text
     html=_html_report(report).decode('utf-8')
-    assert '平昨费/手' in html and '平今费/手' in html
-    assert '隔夜开平双边含基金' in html
+    assert '先锋平昨估算（元/手）' in html and '先锋平今估算（元/手）' in html
+    assert '隔夜一开一平含双边基金' in html
     z,files=package_report(report)
     assert z.startswith(b'PK') and 'futures_cost_20261106_main.csv' in files
 
