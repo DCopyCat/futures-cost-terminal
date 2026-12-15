@@ -255,7 +255,7 @@ function normalized(value){return String(value||'').normalize('NFKC').toLowerCas
 function matches(text,query){
   const needle=normalized(query),haystack=normalized(text);
   if(!needle)return true;
-  return haystack.replace(/\s/gu,'').includes(needle.replace(/\s/gu,''))||needle.split(' ').every(part=>haystack.includes(part));
+  return haystack.includes(needle.replace(/\s/gu,''))||needle.split(' ').every(part=>haystack.includes(part));
 }
 function clearQuote(){
   ['quote-open','quote-exchange','quote-close-y','quote-close-t','quote-margin','quote-price'].forEach(id=>setText(id,'—'));

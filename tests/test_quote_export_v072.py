@@ -191,6 +191,10 @@ def test_quotes_with_missing_amount_are_not_marked_copyable():
 
 def write_browser_fixtures(destination):
     report = sample_report()
+    boundary = deepcopy(report)
+    br = _row("SHFE", "丁二烯橡胶", "br", "br2701", 20)
+    boundary["main_records"].append(br)
+    boundary["records"].append(br)
     empty = deepcopy(report)
     empty["main_records"] = []
     unknown = deepcopy(report)
@@ -203,6 +207,7 @@ def write_browser_fixtures(destination):
         "empty": html_report(empty).decode("utf-8"),
         "unknown": html_report(unknown).decode("utf-8"),
         "unsafe": html_report(unsafe).decode("utf-8"),
+        "field_boundary": html_report(boundary).decode("utf-8"),
         "injection": injection,
     }
     Path(destination).write_text(json.dumps(fixtures, ensure_ascii=False), encoding="utf-8")

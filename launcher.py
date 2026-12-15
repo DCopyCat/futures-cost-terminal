@@ -14,6 +14,29 @@ import sys
 import venv
 
 
+REQUIRED_PROJECT_FILES = (
+    "app.py", "core.py", "cne_provider.py", "cne_runner.py",
+    "company_fee_view.py", "dce_import.py", "dce_provider.py", "demo_api.py",
+    "exchange_fee_provider.py", "fee_pdf.py", "historical_margin.py",
+    "launcher.py", "margin_display.py", "margin_reference.py",
+    "parameter_import.py", "quote_engine.py", "quote_export.py", "so_listing.py",
+    "requirements.txt", "VERSION", "data/contracts.csv", "data/company_fees.csv",
+    "templates/company_overrides.example.csv", "templates/exchange_overrides.example.csv",
+)
+
+
+def validate_project(project: Path) -> None:
+    """Reject partial updates before installing dependencies or starting a server."""
+    missing = [name for name in REQUIRED_PROJECT_FILES
+               if not (project / name).is_file() or (project / name).stat().st_size == 0]
+    if missing:
+        raise FileNotFoundError(
+            "程序文件缺失或为空：\n  " + "\n  ".join(missing)
+            + "\n请下载名称带 Full 的完整包，完整解压后进入 FCT 文件夹，"
+              "再双击 启动工作台.bat。旧版 Update 增量包不能独立运行。"
+        )
+
+
 def environment_dir(project: Path) -> Path:
     """Keep dependencies in a short, private per-project/interpreter cache."""
     if os.name == "nt":
@@ -85,6 +108,11 @@ def main(project: Path | None = None) -> int:
     project = (project or Path(__file__).resolve().parent).resolve()
     if sys.version_info < (3, 11):
         print("[ERROR] 需要 Python 3.11 或更新版本。", flush=True)
+        return 1
+    try:
+        validate_project(project)
+    except OSError as exc:
+        print(f"[ERROR] 程序目录不完整，网页尚未启动。\n{exc}", flush=True)
         return 1
     try:
         python = prepare_environment(project)

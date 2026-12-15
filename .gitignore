@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+dist/
 
 # Live market data, private operational settings, generated reports
 cn_equity_lake/

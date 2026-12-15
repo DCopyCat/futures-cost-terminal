@@ -49,7 +49,8 @@ def _matches_contract_search(record, query):
     haystack = ' '.join(str(record.get(key, '') or '')
                         for key in ('variety_name', 'variety', 'contract'))
     haystack = unicodedata.normalize('NFKC', haystack).casefold()
-    return ''.join(parts) in ''.join(haystack.split()) or all(part in haystack for part in parts)
+    # Keep field boundaries: joining "br br2701" would incorrectly match "rb".
+    return ''.join(parts) in haystack or all(part in haystack for part in parts)
 
 
 def _sync_contract_search(source, target):

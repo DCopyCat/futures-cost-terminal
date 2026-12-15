@@ -29,6 +29,11 @@ def test_long_project_path_stays_out_of_windows_environment_path(tmp_path, monke
 def setup_project(tmp_path, monkeypatch):
     project = tmp_path / "项目 空格 ! &"
     project.mkdir()
+    source = Path(__file__).resolve().parents[1]
+    for relative in launcher.REQUIRED_PROJECT_FILES:
+        target = project / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((source / relative).read_bytes())
     requirements = project / "requirements.txt"
     requirements.write_text("streamlit>=1.68,<2\nlxml\n", encoding="utf-8")
     old_environment = project / ".venv"

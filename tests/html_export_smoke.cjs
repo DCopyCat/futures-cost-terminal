@@ -168,17 +168,23 @@ async function main() {
   assert.equal(unknown.$('quote-open').textContent, '—');
   assert.equal(unknown.$('copy-button').disabled, true);
 
+  const boundary = openPage(fixtures.field_boundary);
+  boundary.input('quote-search', 'rb');
+  assert.deepEqual(boundary.options(), ['螺纹钢 · RB2701']);
+  assert.equal(boundary.visibleRows().length, 1);
+  assert.match(boundary.visibleRows()[0].textContent, /RB2701/);
+
   assert.deepEqual(scriptErrors, [], 'The real inline JavaScript raised errors.');
   assert.deepEqual(requestedResources, [], 'The exported HTML attempted network access.');
   console.log(JSON.stringify({
     result: 'PASS',
-    generated_pages: 4,
+    generated_pages: documents.length,
     cases: [
       'main-only payload and controls', 'Chinese/code/contract search',
       'NFKC/case/whitespace normalization', 'two-way search synchronization',
       'stable selection and clear recovery', 'empty-results clear and disable copy',
       'market filter', 'empty-main no fallback', 'unquoted fees disable copy',
-      'source text remains inert', 'zero external requests',
+      'source text remains inert', 'code search respects field boundaries', 'zero external requests',
     ],
   }));
 }

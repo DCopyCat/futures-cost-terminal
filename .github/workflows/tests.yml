@@ -31,6 +31,15 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/fct-html-dom" --no-audit --no-fund --ignore-scripts jsdom@31.3.0
           python tests/test_quote_export_v072.py "$RUNNER_TEMP/fct-html-fixtures.json"
           NODE_PATH="$RUNNER_TEMP/fct-html-dom/node_modules" node tests/html_export_smoke.cjs "$RUNNER_TEMP/fct-html-fixtures.json"
+      - name: Build complete standalone package
+        if: matrix.python-version == '3.12'
+        run: python build_release.py --output dist/Futures_Cost_Terminal_Full.zip
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: Futures-Cost-Terminal-Full
+          path: dist/Futures_Cost_Terminal_Full.zip
+          if-no-files-found: error
   windows-launcher:
     name: Windows launcher / Python 3.13
     runs-on: windows-latest

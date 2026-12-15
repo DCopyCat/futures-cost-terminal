@@ -1,8 +1,9 @@
 """Exercise the real Windows launcher from a deeply nested GitHub ZIP path.
 
-This is a Windows CI smoke test, not a pytest unit test. It downloads only
-Streamlit and lxml, starts the actual batch launcher twice, and checks its HTTP
-health endpoint. It never changes Windows settings or terminates unrelated apps.
+This is a Windows CI smoke test, not a pytest unit test. It installs the small
+UI test dependencies, starts the actual batch launcher twice, and checks its
+HTTP health endpoint. It then verifies the real application from a fresh full
+archive. It never changes Windows settings or terminates unrelated apps.
 """
 from __future__ import annotations
 
@@ -22,6 +23,9 @@ import urllib.request
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPOSITORY))
+from build_release import RELEASE_FILES
+
 HEALTH_URL = "http://127.0.0.1:8501/_stcore/health"
 LXML_RESOURCE = Path(
     "Lib/site-packages/lxml/isoschematron/resources/xsl/"
@@ -102,9 +106,13 @@ def run_smoke(work: Path) -> None:
     archive = "futures-cost-terminal-" + "f0e35774cc2d2185cf7b44da71acb553d7850430"
     project = work / "OneDrive 桌面" / archive / archive
     project.mkdir(parents=True)
-    for name in ("launcher.py", "启动工作台.bat", "VERSION"):
-        shutil.copy2(REPOSITORY / name, project / name)
-    (project / "requirements.txt").write_text("lxml\nstreamlit>=1.68,<2\n", encoding="utf-8")
+    for name in RELEASE_FILES:
+        target = project / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPOSITORY / name, target)
+    (project / "requirements.txt").write_text(
+        "lxml\nstreamlit>=1.68,<2\ntomlkit>=0.13,<1\npytest\n", encoding="utf-8"
+    )
     (project / "app.py").write_text(
         'import streamlit as st\nfrom lxml import etree\n'
         'st.title("Windows launcher smoke")\n'
@@ -167,6 +175,19 @@ def run_smoke(work: Path) -> None:
     assert marker.stat().st_mtime_ns == marker_mtime
     assert sentinel.read_text(encoding="utf-8") == "Existing project environment must be preserved.\n"
     assert list(sentinel.parent.iterdir()) == [sentinel]
+    package_check = subprocess.run(
+        [str(python), "-m", "pytest", "-q", str(REPOSITORY / "tests/test_release_v073.py")],
+        cwd=REPOSITORY,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    print(package_check.stdout, flush=True)
+    if package_check.returncode:
+        raise AssertionError("Full package verification failed\n" + package_check.stderr)
     print(json.dumps({
         "result": "PASS",
         "python": info["python"],
@@ -177,6 +198,7 @@ def run_smoke(work: Path) -> None:
         "first_start_healthy": True,
         "second_start_healthy_without_install": True,
         "old_environment_preserved": True,
+        "full_package_app_verified": True,
     }, ensure_ascii=True), flush=True)
 
 
