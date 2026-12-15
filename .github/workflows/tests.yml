@@ -16,6 +16,38 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test runner
-        run: python -m pip install pytest tomlkit
+        run: python -m pip install pytest tomlkit streamlit
+      - name: Compile source code
+        run: python -m compileall -q app.py core.py company_fee_view.py margin_display.py historical_margin.py exchange_fee_provider.py so_listing.py quote_engine.py quote_export.py
       - name: Run offline tests (no market-data access)
         run: python -m pytest -q
+      - uses: actions/setup-node@v4
+        if: matrix.python-version == '3.12'
+        with:
+          node-version: '24'
+      - name: Verify exported HTML search in a DOM runtime
+        if: matrix.python-version == '3.12'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fct-html-dom" --no-audit --no-fund --ignore-scripts jsdom@31.3.0
+          python tests/test_quote_export_v072.py "$RUNNER_TEMP/fct-html-fixtures.json"
+          NODE_PATH="$RUNNER_TEMP/fct-html-dom/node_modules" node tests/html_export_smoke.cjs "$RUNNER_TEMP/fct-html-fixtures.json"
+      - name: Build complete standalone package
+        if: matrix.python-version == '3.12'
+        run: python build_release.py --output dist/Futures_Cost_Terminal_Full.zip
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: Futures-Cost-Terminal-Full
+          path: dist/Futures_Cost_Terminal_Full.zip
+          if-no-files-found: error
+  windows-launcher:
+    name: Windows launcher / Python 3.13
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Start from a long Chinese ZIP path and verify lxml plus HTTP health
+        run: python tests/windows_launcher_smoke.py

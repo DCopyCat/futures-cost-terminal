@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+dist/
 
 # Live market data, private operational settings, generated reports
 cn_equity_lake/
@@ -15,6 +16,7 @@ data/company_overrides.csv
 data/exchange_overrides.csv
 data/dce_daily_*.csv
 data/dce_margin_*.csv
+data/exchange_margin_*.csv
 
 # Personal tokens and machine-specific configs
 .env
@@ -31,3 +33,9 @@ data/dce_margin_*.csv
 Thumbs.db
 .vscode/
 .idea/
+
+# Local dated exchange fee cache
+data/exchange_fee_reference.csv
+
+# Day-specific company records and local proof files
+data/company_margin_*.csv
